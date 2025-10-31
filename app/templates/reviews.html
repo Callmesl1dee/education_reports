@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Все отзывы{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-gray-900">Все отзывы</h1>
+        <div class="text-sm text-gray-600">
+            Всего: <span id="total-count" class="font-semibold">0</span>
+        </div>
+    </div>
+
+    <!-- Фильтры -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Фильтры</h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Тональность</label>
+                <select id="filter-sentiment" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                    <option value="">Все</option>
+                    <option value="positive">Позитивные</option>
+                    <option value="neutral">Нейтральные</option>
+                    <option value="negative">Негативные</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Тема</label>
+                <select id="filter-aspect" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                    <option value="">Все</option>
+                    <option value="доставка">Доставка</option>
+                    <option value="оплата">Оплата</option>
+                    <option value="интерфейс">Интерфейс</option>
+                    <option value="поддержка">Поддержка</option>
+                    <option value="товар">Товар</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Оценка</label>
+                <select id="filter-rating" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                    <option value="">Все</option>
+                    <option value="5">5 звезд</option>
+                    <option value="4">4 звезды</option>
+                    <option value="3">3 звезды</option>
+                    <option value="2">2 звезды</option>
+                    <option value="1">1 звезда</option>
+                </select>
+            </div>
+
+            <div class="flex items-end gap-2">
+                <button onclick="applyFilters()" class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                    Применить
+                </button>
+                <button onclick="resetFilters()" class="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300">
+                    Сбросить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Таблица отзывов -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <div id="reviews-container">
+            <div class="text-center py-8">
+                <div class="loading"></div>
+                <p class="text-gray-500 mt-2">Загрузка отзывов...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Пагинация -->
+    <div id="pagination" class="mt-6 flex justify-center"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/reviews.js"></script>
+{% endblock %}

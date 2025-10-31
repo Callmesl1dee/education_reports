@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Система анализа отзывов{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Заголовок -->
+    <div class="flex justify-between items-center">
+        <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
+        <button onclick="generateReviews()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+            Сгенерировать отзывы
+        </button>
+    </div>
+
+    <!-- Карточки метрик -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-gray-500 text-sm font-medium">Всего отзывов</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2" id="total-reviews">0</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-gray-500 text-sm font-medium">Средняя оценка</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2" id="avg-rating">0.0</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-gray-500 text-sm font-medium">CSAT</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2" id="csat">0%</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-gray-500 text-sm font-medium">Негативных</h3>
+            <p class="text-3xl font-bold text-red-600 mt-2" id="negative">0%</p>
+        </div>
+    </div>
+
+    <!-- Графики -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-lg font-semibold mb-4">Распределение по оценкам</h3>
+            <canvas id="ratingsChart"></canvas>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h3 class="text-lg font-semibold mb-4">Распределение по тональности</h3>
+            <canvas id="sentimentChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Последние отзывы -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="p-6">
+            <h3 class="text-lg font-semibold mb-4">Последние отзывы</h3>
+            <div id="recent-reviews" class="space-y-4">
+                <p class="text-gray-500">Отзывов пока нет. Сгенерируйте первый батч!</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function generateReviews() {
+    const count = prompt('Сколько отзывов сгенерировать? (50-250)', '100');
+    
+    if (!count) return;
+    
+    const numCount = parseInt(count);
+    if (isNaN(numCount) || numCount < 50 || numCount > 250) {
+        alert('Количество должно быть от 50 до 250');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/generate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ count: numCount })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert(data.message + '\nБатч ID: ' + data.batch_id);
+            location.reload(); // Перезагрузка страницы для обновления данных
+        } else {
+            alert('Ошибка: ' + (data.error || 'Неизвестная ошибка'));
+        }
+    } catch (error) {
+        console.error('Ошибка:', error);
+        alert('Ошибка при генерации отзывов');
+    }
+}
+
+// Загрузка метрик
+async function loadMetrics() {
+    try {
+        const response = await fetch('/api/metrics');
+        const metrics = await response.json();
+        
+        // Обновление карточек
+        document.getElementById('total-reviews').textContent = metrics.total_reviews;
+        document.getElementById('avg-rating').textContent = metrics.average_rating.toFixed(1);
+        document.getElementById('csat').textContent = metrics.csat.toFixed(1) + '%';
+        document.getElementById('negative').textContent = metrics.sentiment_distribution.negative_percent.toFixed(1) + '%';
+        
+        // Обновление графика оценок
+        updateRatingsChart(metrics.rating_distribution);
+        
+        // Обновление графика тональности
+        updateSentimentChart(metrics.sentiment_distribution);
+        
+        // Загрузка последних отзывов
+        loadRecentReviews();
+        
+    } catch (error) {
+        console.error('Ошибка загрузки метрик:', error);
+    }
+}
+
+// Загрузка последних отзывов
+async function loadRecentReviews() {
+    try {
+        const response = await fetch('/api/reviews?per_page=5');
+        const data = await response.json();
+        
+        const container = document.getElementById('recent-reviews');
+        
+        if (data.reviews.length === 0) {
+            container.innerHTML = '<p class="text-gray-500">Отзывов пока нет. Сгенерируйте первый батч!</p>';
+            return;
+        }
+        
+        container.innerHTML = data.reviews.map(review => `
+            <div class="border-b pb-3">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-sm font-medium">${'★'.repeat(review.rating)}</span>
+                        <span class="text-xs text-gray-500 ml-2">${review.aspect}</span>
+                    </div>
+                    <span class="text-xs px-2 py-1 rounded ${getSentimentClass(review.sentiment)}">
+                        ${getSentimentLabel(review.sentiment)}
+                    </span>
+                </div>
+                <p class="text-sm text-gray-700 mt-1">${review.text}</p>
+            </div>
+        `).join('');
+        
+    } catch (error) {
+        console.error('Ошибка загрузки отзывов:', error);
+    }
+}
+
+function getSentimentClass(sentiment) {
+    const classes = {
+        'positive': 'bg-green-100 text-green-800',
+        'neutral': 'bg-yellow-100 text-yellow-800',
+        'negative': 'bg-red-100 text-red-800'
+    };
+    return classes[sentiment] || '';
+}
+
+function getSentimentLabel(sentiment) {
+    const labels = {
+        'positive': 'Позитивный',
+        'neutral': 'Нейтральный',
+        'negative': 'Негативный'
+    };
+    return labels[sentiment] || sentiment;
+}
+
+let ratingsChart, sentimentChart;
+
+function updateRatingsChart(distribution) {
+    const data = [
+        distribution[1] || 0,
+        distribution[2] || 0,
+        distribution[3] || 0,
+        distribution[4] || 0,
+        distribution[5] || 0
+    ];
+    
+    if (ratingsChart) {
+        ratingsChart.data.datasets[0].data = data;
+        ratingsChart.update();
+    }
+}
+
+function updateSentimentChart(distribution) {
+    const data = [
+        distribution.positive || 0,
+        distribution.neutral || 0,
+        distribution.negative || 0
+    ];
+    
+    if (sentimentChart) {
+        sentimentChart.data.datasets[0].data = data;
+        sentimentChart.update();
+    }
+}
+
+// Инициализация графиков
+document.addEventListener('DOMContentLoaded', function() {
+    // График оценок
+    const ratingsCtx = document.getElementById('ratingsChart').getContext('2d');
+    ratingsChart = new Chart(ratingsCtx, {
+        type: 'bar',
+        data: {
+            labels: ['1★', '2★', '3★', '4★', '5★'],
+            datasets: [{
+                label: 'Количество отзывов',
+                data: [0, 0, 0, 0, 0],
+                backgroundColor: 'rgba(59, 130, 246, 0.5)'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true
+        }
+    });
+
+    // График тональности
+    const sentimentCtx = document.getElementById('sentimentChart').getContext('2d');
+    sentimentChart = new Chart(sentimentCtx, {
+        type: 'pie',
+        data: {
+            labels: ['Позитивные', 'Нейтральные', 'Негативные'],
+            datasets: [{
+                data: [0, 0, 0],
+                backgroundColor: ['#10b981', '#f59e0b', '#ef4444']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true
+        }
+    });
+    
+    // Загрузка данных
+    loadMetrics();
+});
+</script>
+{% endblock %}

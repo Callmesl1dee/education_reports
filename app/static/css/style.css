@@ -1,0 +1,36 @@
+/**
+ * Дополнительные стили приложения
+ */
+
+/* Кастомные стили для графиков */
+canvas {
+    max-height: 300px;
+}
+
+/* Анимация загрузки */
+.loading {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+/* Стили для отзывов */
+.review-card {
+    transition: transform 0.2s;
+}
+
+.review-card:hover {
+    transform: translateY(-2px);
+}
+
+/* Цвета тональности */
+.sentiment-positive {
+    color: #10b981;
+}
+
+.sentiment-neutral {
+    color: #f59e0b;
+}
+
+.sentiment-negative {
+    color: #ef4444;
+}
